@@ -35,8 +35,10 @@
 <body class="min-h-screen flex flex-col pb-24">
 
   <!-- Top Header -->
-  <header class="no-print sticky top-0 z-20 bg-[#F6F2EA]/95 backdrop-blur border-b border-[#8A7450]/25 px-5 pb-3 safe-top flex items-center justify-center">
+  <header class="no-print sticky top-0 z-20 bg-[#F6F2EA]/95 backdrop-blur border-b border-[#8A7450]/25 px-5 pb-3 safe-top flex items-center justify-between">
+    <span class="w-6"></span>
     <span class="text-xs font-semibold tracking-[0.25em] text-[#1E1C18] uppercase">DEAN PROPERTY</span>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" title="Refresh app" class="w-6 text-right text-sm text-[#8A7450] font-semibold">↻</button>
   </header>
 
   <!-- Main Content -->

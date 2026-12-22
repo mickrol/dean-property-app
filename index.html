@@ -69,7 +69,8 @@
     let listings = [];
     let currentTab = 'rentals';
     let searchQuery = '';
-    let selectedFilter = 'All';
+    let filterArea = '';
+    let filterBeds = '';
     let selectedId = null;
     let pendingPhotos = [];
 
@@ -335,27 +336,31 @@
           return;
         }
 
-        const filters = ['All', 'Available', 'Dubai Marina', 'Downtown', '1 BR', '2 BR'];
+        const areas = [...new Set(listings.map(r => (r.area || '').trim()).filter(Boolean))].sort();
         const filtered = listings.filter(r => {
-          const f = selectedFilter.toLowerCase();
-          const matchesFilter = f === 'all'
-            || (f === 'available' && r.status === 'Available')
-            || (f === '1 br' && ((r.beds || '').toLowerCase().includes('1') || r.title.toLowerCase().includes('1 br') || r.title.toLowerCase().includes('1 bed')))
-            || (f === '2 br' && ((r.beds || '').toLowerCase().includes('2') || r.title.toLowerCase().includes('2 br') || r.title.toLowerCase().includes('2 bed')))
-            || r.area.toLowerCase().includes(f);
+          const matchesArea = !filterArea || (r.area || '').trim().toLowerCase() === filterArea.toLowerCase();
+          const matchesBeds = !filterBeds || (r.beds || '').toLowerCase().includes(filterBeds) || (r.title || '').toLowerCase().includes(filterBeds + ' br') || (r.title || '').toLowerCase().includes(filterBeds + ' bed');
           const q = searchQuery.toLowerCase();
           const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || r.price.toLowerCase().includes(q);
-          return matchesFilter && matchesSearch;
+          return matchesArea && matchesBeds && matchesSearch;
         });
+
+        const isAll = !filterArea && !filterBeds;
 
         app.innerHTML = `
           <input type="text" value="${searchQuery}" oninput="searchQuery=this.value;render()" placeholder="Search: area, building, price..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30 text-xs outline-none" />
-          <div class="flex gap-1.5 overflow-x-auto pb-1">
-            ${filters.map(f => `
-              <button onclick="selectedFilter='${f}';render()" class="px-3 py-1 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${selectedFilter === f ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
-                ${f}
-              </button>
-            `).join('')}
+          <div class="flex gap-1.5 overflow-x-auto pb-1 items-center">
+            <button onclick="filterArea='';filterBeds='';render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${isAll ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+              All
+            </button>
+            <select onchange="filterArea=this.value;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide border outline-none ${filterArea ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+              <option value="">Location</option>
+              ${areas.map(a => `<option value="${a}" ${filterArea === a ? 'selected' : ''}>${a}</option>`).join('')}
+            </select>
+            <select onchange="filterBeds=this.value;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide border outline-none ${filterBeds ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+              <option value="">Bedrooms</option>
+              ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${filterBeds === String(n) ? 'selected' : ''}>${n} Bedroom${n > 1 ? 's' : ''}</option>`).join('')}
+            </select>
           </div>
           <div class="space-y-2.5">
             ${filtered.length === 0 ? `

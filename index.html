@@ -64,36 +64,7 @@
     const STORE_NAME = 'listings';
     const LEGACY_KEY = 'dean_property_listings_v1';
 
-    const defaultListings = [
-      {
-        id: 1,
-        title: '2 BR • Marina Gate 2',
-        area: 'Dubai Marina',
-        price: '185,000 AED',
-        beds: '2 BR',
-        sqft: '1,240 sq.ft',
-        cheques: '2 Cheques',
-        status: 'Available',
-        phone: '+971501234567',
-        description: 'Spacious, fully furnished 2-bedroom apartment in Marina Gate 2 with direct marina views. Includes 1 parking space, infinity pool, and gym access.',
-        notes: 'Keys in office. Owner is flexible on move-in date.',
-        photos: []
-      },
-      {
-        id: 2,
-        title: '1 BR • Forte Tower 1',
-        area: 'Downtown Dubai',
-        price: '140,000 AED',
-        beds: '1 BR',
-        sqft: '820 sq.ft',
-        cheques: '4 Cheques',
-        status: 'Available',
-        phone: '+971509876543',
-        description: 'Modern 1-bedroom apartment in the heart of Downtown, 3 minutes walk from Dubai Mall and Dubai Opera. High floor, bright layout.',
-        notes: 'Owner 1 bedroom Downtown — vacant and ready to move in.',
-        photos: []
-      }
-    ];
+    const defaultListings = [];
 
     let listings = [];
     let currentTab = 'rentals';
@@ -384,7 +355,11 @@
             `).join('')}
           </div>
           <div class="space-y-2.5">
-            ${filtered.map(r => `
+            ${filtered.length === 0 ? `
+              <div class="p-6 text-center rounded-2xl bg-white/70 border border-[#8A7450]/20 text-xs text-[#5F584C]">
+                No listings yet. Tap <strong>+ Add</strong> below to add your first rental.
+              </div>
+            ` : filtered.map(r => `
               <div onclick="selectedId=${r.id};render()" class="p-3.5 rounded-2xl bg-white border border-[#8A7450]/25 space-y-1.5 cursor-pointer shadow-sm">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-medium text-sm tracking-wide">${r.title}</span>

@@ -69,8 +69,9 @@
     let listings = [];
     let currentTab = 'rentals';
     let searchQuery = '';
-    let filterArea = '';
-    let filterBeds = '';
+    let selectedAreas = [];
+    let selectedBeds = [];
+    let showLocationMenu = false;
     let selectedId = null;
     let pendingPhotos = [];
 
@@ -177,6 +178,34 @@
       window.open(`https://wa.me/${clean}?text=${text}`, '_blank');
     }
 
+    function formatPrice(rawPrice) {
+      const num = parseFloat(String(rawPrice || '').replace(/[^0-9.]/g, ''));
+      if (!num || isNaN(num)) return { monthly: rawPrice || '-', yearly: '' };
+      return {
+        monthly: `${num.toLocaleString('en-US')} AED / month`,
+        yearly: `${(num * 12).toLocaleString('en-US')} AED / year`
+      };
+    }
+
+    function toggleArea(area) {
+      if (selectedAreas.includes(area)) {
+        selectedAreas = selectedAreas.filter(a => a !== area);
+      } else {
+        selectedAreas.push(area);
+      }
+      render();
+    }
+
+    function toggleBed(n) {
+      const s = String(n);
+      if (selectedBeds.includes(s)) {
+        selectedBeds = selectedBeds.filter(b => b !== s);
+      } else {
+        selectedBeds.push(s);
+      }
+      render();
+    }
+
     function generatePDF(id) {
       const item = listings.find(l => l.id === id);
       if (!item) return;
@@ -189,6 +218,7 @@
         `<img src="${p}" class="w-full h-36 object-cover rounded-lg" />`
       ).join('');
 
+      const p = formatPrice(item.price);
       document.getElementById('pdf-view').innerHTML = `
         <div class="px-8 py-5 bg-[#1E1C18] text-[#F6F2EA] flex items-center justify-between">
           <div>
@@ -206,14 +236,14 @@
               <p class="text-sm text-[#5F584C]">${item.area}, Dubai</p>
             </div>
             <div class="text-right">
-              <div class="text-lg font-semibold text-[#8A7450]">${item.price}</div>
-              <div class="text-[11px] uppercase tracking-wider text-[#5F584C]">Per Year</div>
+              <div class="text-lg font-semibold text-[#8A7450]">${p.monthly}</div>
+              ${p.yearly ? `<div class="text-[11px] text-[#5F584C]">${p.yearly}</div>` : ''}
             </div>
           </div>
           <div class="grid grid-cols-3 gap-3 text-center py-3 bg-white/70 rounded-xl border border-[#8A7450]/20">
             <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Size</div><div class="text-sm font-semibold mt-0.5">${item.sqft || '-'}</div></div>
             <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Bedrooms</div><div class="text-sm font-semibold mt-0.5">${item.beds || '-'}</div></div>
-            <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Payment</div><div class="text-sm font-semibold mt-0.5">${item.cheques || '-'}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Status</div><div class="text-sm font-semibold mt-0.5">${item.status}</div></div>
           </div>
           <div class="space-y-1.5 pt-2">
             <div class="text-[11px] uppercase tracking-widest text-[#8A7450] font-semibold">Property Description</div>
@@ -280,7 +310,6 @@
         price: form.price.value.trim(),
         beds: form.beds.value.trim(),
         sqft: form.sqft.value.trim(),
-        cheques: form.cheques.value.trim(),
         phone: form.phone.value.trim(),
         status: form.status.value,
         description: form.description.value.trim(),
@@ -301,11 +330,12 @@
           const item = listings.find(l => l.id === selectedId);
           if (!item) { selectedId = null; render(); return; }
 
+          const p = formatPrice(item.price);
           app.innerHTML = `
             <div class="space-y-3">
               <button onclick="selectedId=null;render()" class="text-xs tracking-wider uppercase text-[#8A7450] font-medium">← Back to list</button>
               ${item.photos.length > 0
-                ? `<div class="flex gap-2 overflow-x-auto pb-1">${item.photos.map(p => `<img src="${p}" class="h-44 w-64 object-cover rounded-xl shrink-0 border border-[#8A7450]/20" />`).join('')}</div>`
+                ? `<div class="flex gap-2 overflow-x-auto pb-1">${item.photos.map(ph => `<img src="${ph}" class="h-44 w-64 object-cover rounded-xl shrink-0 border border-[#8A7450]/20" />`).join('')}</div>`
                 : `<div class="h-36 rounded-xl bg-[#1E1C18] text-[#F6F2EA]/70 flex items-center justify-center text-xs tracking-widest uppercase">No photos</div>`
               }
               <div class="flex items-start justify-between gap-2">
@@ -319,7 +349,10 @@
                   <option ${item.status === 'Rented' ? 'selected' : ''}>Rented</option>
                 </select>
               </div>
-              <div class="text-base font-semibold text-[#8A7450]">${item.price} <span class="text-xs font-normal text-[#5F584C]">• ${item.cheques}</span></div>
+              <div>
+                <div class="text-base font-semibold text-[#8A7450]">${p.monthly}</div>
+                ${p.yearly ? `<div class="text-xs text-[#5F584C]">${p.yearly}</div>` : ''}
+              </div>
               ${item.description ? `<p class="text-xs text-[#5F584C] leading-relaxed">${item.description}</p>` : ''}
               <div class="p-3 rounded-xl bg-white border border-[#8A7450]/25 text-xs space-y-1">
                 <div class="uppercase tracking-wider text-[10px] font-semibold text-[#8A7450]">Private Notes (Internal Only)</div>
@@ -338,48 +371,75 @@
 
         const areas = [...new Set(listings.map(r => (r.area || '').trim()).filter(Boolean))].sort();
         const filtered = listings.filter(r => {
-          const matchesArea = !filterArea || (r.area || '').trim().toLowerCase() === filterArea.toLowerCase();
-          const matchesBeds = !filterBeds || (r.beds || '').toLowerCase().includes(filterBeds) || (r.title || '').toLowerCase().includes(filterBeds + ' br') || (r.title || '').toLowerCase().includes(filterBeds + ' bed');
+          const matchesArea = selectedAreas.length === 0 || selectedAreas.some(a => (r.area || '').trim().toLowerCase() === a.toLowerCase());
+          const matchesBeds = selectedBeds.length === 0 || selectedBeds.some(b =>
+            (r.beds || '').toLowerCase().includes(b) ||
+            (r.title || '').toLowerCase().includes(b + ' br') ||
+            (r.title || '').toLowerCase().includes(b + ' bd') ||
+            (r.title || '').toLowerCase().includes(b + ' bed')
+          );
           const q = searchQuery.toLowerCase();
-          const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || r.price.toLowerCase().includes(q);
+          const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || String(r.price).toLowerCase().includes(q);
           return matchesArea && matchesBeds && matchesSearch;
         });
 
-        const isAll = !filterArea && !filterBeds;
+        const isAll = selectedAreas.length === 0 && selectedBeds.length === 0;
 
         app.innerHTML = `
           <input type="text" value="${searchQuery}" oninput="searchQuery=this.value;render()" placeholder="Search: area, building, price..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30 text-xs outline-none" />
           <div class="flex gap-1.5 overflow-x-auto pb-1 items-center">
-            <button onclick="filterArea='';filterBeds='';render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${isAll ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+            <button onclick="selectedAreas=[];selectedBeds=[];showLocationMenu=false;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${isAll ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
               All
             </button>
-            <select onchange="filterArea=this.value;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide border outline-none ${filterArea ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
-              <option value="">Location</option>
-              ${areas.map(a => `<option value="${a}" ${filterArea === a ? 'selected' : ''}>${a}</option>`).join('')}
-            </select>
-            <select onchange="filterBeds=this.value;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide border outline-none ${filterBeds ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
-              <option value="">Bedrooms</option>
-              ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${filterBeds === String(n) ? 'selected' : ''}>${n} Bedroom${n > 1 ? 's' : ''}</option>`).join('')}
-            </select>
+            <button onclick="showLocationMenu=!showLocationMenu;render()" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${selectedAreas.length ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+              Location${selectedAreas.length ? ` (${selectedAreas.length})` : ''} ▾
+            </button>
+            ${[1, 2, 3, 4, 5].map(n => `
+              <button onclick="toggleBed(${n})" class="px-3 py-1.5 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${selectedBeds.includes(String(n)) ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+                ${n} BD
+              </button>
+            `).join('')}
           </div>
+          ${showLocationMenu ? `
+            <div class="p-3 rounded-2xl bg-white border border-[#8A7450]/30 shadow-sm space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] uppercase tracking-wider text-[#5F584C]">Select Locations</span>
+                <button onclick="showLocationMenu=false;render()" class="text-[#8A7450] font-semibold">Done</button>
+              </div>
+              ${areas.length === 0 ? `<div class="text-[#5F584C]">No locations yet</div>` : `
+                <div class="flex flex-wrap gap-1.5">
+                  ${areas.map(a => `
+                    <button onclick="toggleArea('${a.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full text-[11px] border ${selectedAreas.includes(a) ? 'bg-[#8A7450] text-white border-[#8A7450]' : 'bg-[#F6F2EA] text-[#1E1C18] border-[#8A7450]/30'}">
+                      ${a}
+                    </button>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          ` : ''}
           <div class="space-y-2.5">
             ${filtered.length === 0 ? `
               <div class="p-6 text-center rounded-2xl bg-white/70 border border-[#8A7450]/20 text-xs text-[#5F584C]">
                 No listings yet. Tap <strong>+ Add</strong> below to add your first rental.
               </div>
-            ` : filtered.map(r => `
+            ` : filtered.map(r => {
+              const p = formatPrice(r.price);
+              return `
               <div onclick="selectedId=${r.id};render()" class="p-3.5 rounded-2xl bg-white border border-[#8A7450]/25 space-y-1.5 cursor-pointer shadow-sm">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-medium text-sm tracking-wide">${r.title}</span>
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${statusBadge(r.status)}">${r.status}</span>
                 </div>
                 <div class="text-xs text-[#5F584C]">${r.area} • ${r.beds} • ${r.sqft}</div>
-                <div class="flex items-center justify-between pt-1.5 border-t border-[#F6F2EA]">
-                  <span class="text-xs font-semibold text-[#8A7450]">${r.price}</span>
+                <div class="flex items-end justify-between pt-1.5 border-t border-[#F6F2EA]">
+                  <div>
+                    <div class="text-xs font-semibold text-[#8A7450]">${p.monthly}</div>
+                    ${p.yearly ? `<div class="text-[10px] text-[#5F584C]">${p.yearly}</div>` : ''}
+                  </div>
                   <span class="text-[11px] text-[#5F584C]/80">${r.photos.length} photos</span>
                 </div>
               </div>
-            `).join('')}
+            `}).join('')}
           </div>
         `;
       } else {
@@ -393,10 +453,7 @@
             </label>
             <input name="title" required type="text" placeholder="Title (e.g. 1 BR • Marina Gate)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
             <input name="area" required type="text" placeholder="Area (e.g. Dubai Marina)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-            <div class="grid grid-cols-2 gap-2">
-              <input name="price" required type="text" placeholder="Price (e.g. 140,000 AED)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-              <input name="cheques" type="text" placeholder="Cheques (e.g. 2 Cheques)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-            </div>
+            <input name="price" required type="number" inputmode="numeric" placeholder="Monthly price in AED (e.g. 10000)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
             <div class="grid grid-cols-2 gap-2">
               <input name="beds" type="text" placeholder="Bedrooms (e.g. 1 BR)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
               <input name="sqft" type="text" placeholder="Size (e.g. 820 sq.ft)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />

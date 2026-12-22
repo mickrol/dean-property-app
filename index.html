@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dean Property" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Dean Property • Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Futura', 'DIN Next', 'Helvetica Neue', -apple-system, sans-serif;
+      background-color: #F6F2EA;
+      color: #1E1C18;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: #F6F2EA !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20">
+
+  <!-- Top Header -->
+  <header class="no-print sticky top-0 z-20 bg-[#F6F2EA]/95 backdrop-blur border-b border-[#8A7450]/25 px-5 pt-4 pb-3 flex items-center justify-between">
+    <span class="text-xs font-semibold tracking-[0.22em] text-[#1E1C18] uppercase">DEAN PROPERTY</span>
+    <span class="text-[11px] tracking-widest text-[#8A7450] font-semibold uppercase">Agent</span>
+  </header>
+
+  <!-- Main Content -->
+  <main id="app" class="no-print flex-1 p-4 max-w-md w-full mx-auto space-y-3"></main>
+
+  <!-- Printable PDF Layout (Hidden on screen, shown on print/PDF) -->
+  <div id="pdf-view" class="hidden print-only max-w-[680px] mx-auto bg-[#F6F2EA] text-[#1E1C18] min-h-screen"></div>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="no-print fixed bottom-0 inset-x-0 bg-[#1E1C18] border-t border-[#8A7450]/30 px-6 py-3 flex items-center justify-around text-[11px] tracking-wider uppercase z-30">
+    <button onclick="switchTab('rentals')" id="tab-rentals" class="flex flex-col items-center gap-0.5 text-[#F6F2EA] font-medium">
+      <span class="text-base leading-none">⌂</span>
+      <span>Wynajem</span>
+    </button>
+    <button onclick="switchTab('offplan')" id="tab-offplan" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
+      <span class="text-base leading-none">◈</span>
+      <span>Off-Plan</span>
+    </button>
+    <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
+      <span class="text-base leading-none">＋</span>
+      <span>Dodaj</span>
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'dean_property_listings_v1';
+
+    const defaultListings = [
+      {
+        id: 1,
+        title: '2 BR • Marina Gate 2',
+        area: 'Dubai Marina',
+        price: '185,000 AED',
+        beds: '2 BR',
+        sqft: '1,240 sq.ft',
+        cheques: '2 Czeki',
+        status: 'Dostępne',
+        phone: '+971501234567',
+        description: 'Przestronny, w pełni umeblowany apartament w Marina Gate 2 z bezpośrednim widokiem na marinę. 1 miejsce parkingowe, basen bez krawędzi oraz siłownia.',
+        notes: 'Klucze w biurze. Właściciel elastyczny co do terminu wprowadzenia.',
+        photos: []
+      },
+      {
+        id: 2,
+        title: '1 BR • Forte Tower 1',
+        area: 'Downtown Dubai',
+        price: '140,000 AED',
+        beds: '1 BR',
+        sqft: '820 sq.ft',
+        cheques: '4 Czeki',
+        status: 'Dostępne',
+        phone: '+971509876543',
+        description: 'Nowoczesne 1 BR w sercu Downtown, 3 minuty pieszo od Dubai Mall i Opery. Wysokie piętro, jasne wnętrze.',
+        notes: 'Owner 1 bedroom Downtown — wolne od zaraz.',
+        photos: []
+      }
+    ];
+
+    const offplanProjects = [
+      {
+        name: 'Emaar Beachfront – Bayview',
+        developer: 'Emaar',
+        handover: 'Q4 2027',
+        payment: '80/20',
+        units: [
+          { unit: '1 BR • Piętro 14', price: '2.4M AED', status: 'Dostępne' },
+          { unit: '2 BR • Piętro 22', price: '3.9M AED', status: 'Dostępne' }
+        ]
+      },
+      {
+        name: 'Sobha Hartland II – Riverside',
+        developer: 'Sobha Realty',
+        handover: 'Q2 2028',
+        payment: '60/40',
+        units: [
+          { unit: '1 BR • Piętro 8', price: '1.65M AED', status: 'Dostępne' },
+          { unit: '2 BR • Piętro 19', price: '2.75M AED', status: 'Rezerwacja' }
+        ]
+      }
+    ];
+
+    let listings = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || defaultListings;
+    let currentTab = 'rentals';
+    let searchQuery = '';
+    let selectedFilter = 'Wszystkie';
+    let selectedId = null;
+    let pendingPhotos = [];
+
+    function saveListings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
+    }
+
+    function statusBadge(status) {
+      if (status === 'Dostępne') return 'bg-[#8A7450]/15 text-[#8A7450] border border-[#8A7450]/40';
+      if (status === 'Rezerwacja') return 'bg-[#1E1C18]/10 text-[#5F584C] border border-[#5F584C]/30';
+      return 'bg-[#1E1C18] text-[#F6F2EA]';
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      selectedId = null;
+      ['rentals', 'offplan', 'add'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        el.className = t === tab
+          ? 'flex flex-col items-center gap-0.5 text-[#F6F2EA] font-medium'
+          : 'flex flex-col items-center gap-0.5 text-[#8A7450]';
+      });
+      render();
+    }
+
+    function openWhatsApp(phone, title) {
+      const clean = (phone || '').replace(/[^0-9]/g, '');
+      const text = encodeURIComponent(`Hi, regarding ${title} — is it still available?`);
+      window.open(`https://wa.me/${clean}?text=${text}`, '_blank');
+    }
+
+    function generatePDF(id) {
+      const item = listings.find(l => l.id === id);
+      if (!item) return;
+
+      const mainPhoto = item.photos[0]
+        ? `<img src="${item.photos[0]}" class="w-full h-64 object-cover rounded-lg" />`
+        : `<div class="h-52 rounded-lg bg-[#1E1C18]/90 text-[#F6F2EA]/70 flex items-center justify-center text-xs tracking-widest uppercase">Brak zdjęcia głównego</div>`;
+
+      const extraPhotos = item.photos.slice(1, 3).map(p =>
+        `<img src="${p}" class="w-full h-36 object-cover rounded-lg" />`
+      ).join('');
+
+      document.getElementById('pdf-view').innerHTML = `
+        <div class="px-8 py-5 bg-[#1E1C18] text-[#F6F2EA] flex items-center justify-between">
+          <div>
+            <div class="text-sm tracking-[0.25em] font-semibold">DEAN PROPERTY</div>
+            <div class="text-[11px] tracking-widest text-[#8A7450] uppercase mt-0.5">Dubai Real Estate • Rental Offer</div>
+          </div>
+          <div class="text-[11px] tracking-wider uppercase text-[#F6F2EA]/70">Ref: #DP-${item.id}</div>
+        </div>
+        <div class="p-6 space-y-4">
+          ${mainPhoto}
+          ${extraPhotos ? `<div class="grid grid-cols-2 gap-3">${extraPhotos}</div>` : ''}
+          <div class="flex items-start justify-between gap-4 pt-2 border-b border-[#8A7450]/25 pb-4">
+            <div>
+              <h1 class="text-2xl font-medium tracking-wide">${item.title}</h1>
+              <p class="text-sm text-[#5F584C]">${item.area}, Dubai</p>
+            </div>
+            <div class="text-right">
+              <div class="text-lg font-semibold text-[#8A7450]">${item.price}</div>
+              <div class="text-[11px] uppercase tracking-wider text-[#5F584C]">Rocznie</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center py-3 bg-white/70 rounded-xl border border-[#8A7450]/20">
+            <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Metraż</div><div class="text-sm font-semibold mt-0.5">${item.sqft || '-'}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Pokoje</div><div class="text-sm font-semibold mt-0.5">${item.beds || '-'}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#5F584C]">Płatność</div><div class="text-sm font-semibold mt-0.5">${item.cheques || '-'}</div></div>
+          </div>
+          <div class="space-y-1.5 pt-2">
+            <div class="text-[11px] uppercase tracking-widest text-[#8A7450] font-semibold">Opis nieruchomości</div>
+            <p class="text-sm text-[#5F584C] leading-relaxed">${item.description || ''}</p>
+          </div>
+        </div>
+        <div class="px-8 py-4 bg-[#1E1C18] text-[#F6F2EA] flex items-center justify-between text-xs mt-6">
+          <div>
+            <div class="font-medium tracking-wide">Twój Agent • Dean Property</div>
+            <div class="text-[#8A7450] text-[11px]">deanproperty.ae</div>
+          </div>
+          <div class="px-3 py-1.5 rounded border border-[#8A7450] text-[#8A7450] text-[11px] uppercase tracking-wider">Dubai Real Estate</div>
+        </div>
+      `;
+      window.print();
+    }
+
+    function updateStatus(id, newStatus) {
+      const item = listings.find(l => l.id === id);
+      if (item) {
+        item.status = newStatus;
+        saveListings();
+        render();
+      }
+    }
+
+    function deleteListing(id) {
+      listings = listings.filter(l => l.id !== id);
+      selectedId = null;
+      saveListings();
+      render();
+    }
+
+    function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files).slice(0, 4);
+      pendingPhotos = [];
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 900;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            pendingPhotos.push(canvas.toDataURL('image/jpeg', 0.72));
+            document.getElementById('photo-count').textContent = `Wybrano zdjęć: ${pendingPhotos.length}`;
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function addListing(e) {
+      e.preventDefault();
+      const form = e.target;
+      const newItem = {
+        id: Date.now(),
+        title: form.title.value.trim(),
+        area: form.area.value.trim(),
+        price: form.price.value.trim(),
+        beds: form.beds.value.trim(),
+        sqft: form.sqft.value.trim(),
+        cheques: form.cheques.value.trim(),
+        phone: form.phone.value.trim(),
+        status: form.status.value,
+        description: form.description.value.trim(),
+        notes: form.notes.value.trim(),
+        photos: pendingPhotos
+      };
+      listings.unshift(newItem);
+      pendingPhotos = [];
+      saveListings();
+      switchTab('rentals');
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+
+      if (currentTab === 'rentals') {
+        if (selectedId !== null) {
+          const item = listings.find(l => l.id === selectedId);
+          if (!item) { selectedId = null; render(); return; }
+
+          app.innerHTML = `
+            <div class="space-y-3">
+              <button onclick="selectedId=null;render()" class="text-xs tracking-wider uppercase text-[#8A7450] font-medium">← Wróć do listy</button>
+              ${item.photos.length > 0
+                ? `<div class="flex gap-2 overflow-x-auto pb-1">${item.photos.map(p => `<img src="${p}" class="h-44 w-64 object-cover rounded-xl shrink-0 border border-[#8A7450]/20" />`).join('')}</div>`
+                : `<div class="h-36 rounded-xl bg-[#1E1C18] text-[#F6F2EA]/70 flex items-center justify-center text-xs tracking-widest uppercase">Brak zdjęć</div>`
+              }
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-medium tracking-wide">${item.title}</h2>
+                  <p class="text-xs text-[#5F584C]">${item.area} • ${item.beds} • ${item.sqft}</p>
+                </div>
+                <select onchange="updateStatus(${item.id}, this.value)" class="px-2.5 py-1 rounded-full text-xs font-medium ${statusBadge(item.status)}">
+                  <option ${item.status === 'Dostępne' ? 'selected' : ''}>Dostępne</option>
+                  <option ${item.status === 'Rezerwacja' ? 'selected' : ''}>Rezerwacja</option>
+                  <option ${item.status === 'Wynajęte' ? 'selected' : ''}>Wynajęte</option>
+                </select>
+              </div>
+              <div class="text-base font-semibold text-[#8A7450]">${item.price} <span class="text-xs font-normal text-[#5F584C]">• ${item.cheques}</span></div>
+              ${item.description ? `<p class="text-xs text-[#5F584C] leading-relaxed">${item.description}</p>` : ''}
+              <div class="p-3 rounded-xl bg-white border border-[#8A7450]/25 text-xs space-y-1">
+                <div class="uppercase tracking-wider text-[10px] font-semibold text-[#8A7450]">Notatka wewnętrzna (tylko dla Ciebie)</div>
+                <div class="text-[#1E1C18] leading-relaxed">${item.notes || 'Brak notatki'}</div>
+                ${item.phone ? `<div class="text-[#5F584C] pt-1">Tel. właściciela: ${item.phone}</div>` : ''}
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="openWhatsApp('${item.phone}', '${item.title.replace(/'/g, '')}')" class="py-3 rounded-xl bg-[#1E1C18] text-[#F6F2EA] text-xs tracking-wider uppercase font-medium">WhatsApp Właściciel</button>
+                <button onclick="generatePDF(${item.id})" class="py-3 rounded-xl border border-[#8A7450] text-[#8A7450] text-xs tracking-wider uppercase font-medium">Generuj PDF</button>
+              </div>
+              <button onclick="deleteListing(${item.id})" class="w-full py-2 text-[11px] text-[#5F584C] underline">Usuń ofertę</button>
+            </div>
+          `;
+          return;
+        }
+
+        const filters = ['Wszystkie', 'Dostępne', 'Dubai Marina', 'Downtown'];
+        const filtered = listings.filter(r => {
+          const matchesFilter = selectedFilter === 'Wszystkie'
+            || (selectedFilter === 'Dostępne' && r.status === 'Dostępne')
+            || r.area.toLowerCase().includes(selectedFilter.toLowerCase());
+          const q = searchQuery.toLowerCase();
+          const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || r.price.toLowerCase().includes(q);
+          return matchesFilter && matchesSearch;
+        });
+
+        app.innerHTML = `
+          <input type="text" value="${searchQuery}" oninput="searchQuery=this.value;render()" placeholder="Szukaj: dzielnica, budynek, cena..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30 text-xs outline-none" />
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            ${filters.map(f => `
+              <button onclick="selectedFilter='${f}';render()" class="px-3 py-1 rounded-full text-[11px] tracking-wide whitespace-nowrap border ${selectedFilter === f ? 'bg-[#1E1C18] text-[#F6F2EA] border-[#1E1C18]' : 'bg-white border-[#8A7450]/30 text-[#5F584C]'}">
+                ${f}
+              </button>
+            `).join('')}
+          </div>
+          <div class="space-y-2.5">
+            ${filtered.map(r => `
+              <div onclick="selectedId=${r.id};render()" class="p-3.5 rounded-2xl bg-white border border-[#8A7450]/25 space-y-1.5 cursor-pointer shadow-sm">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-sm tracking-wide">${r.title}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${statusBadge(r.status)}">${r.status}</span>
+                </div>
+                <div class="text-xs text-[#5F584C]">${r.area} • ${r.beds} • ${r.sqft}</div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-[#F6F2EA]">
+                  <span class="text-xs font-semibold text-[#8A7450]">${r.price}</span>
+                  <span class="text-[11px] text-[#5F584C]/80">${r.photos.length} zdjęć</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (currentTab === 'offplan') {
+        app.innerHTML = `
+          <div class="text-[11px] uppercase tracking-widest text-[#5F584C]">Projekty Off-Plan</div>
+          <div class="space-y-3">
+            ${offplanProjects.map(p => `
+              <div class="p-3.5 rounded-2xl bg-white border border-[#8A7450]/25 space-y-2.5 shadow-sm">
+                <div>
+                  <div class="font-medium text-sm tracking-wide">${p.name}</div>
+                  <div class="text-xs text-[#5F584C]">${p.developer} • Oddanie: ${p.handover} • Plan: ${p.payment}</div>
+                </div>
+                <div class="space-y-2 pt-2 border-t border-[#F6F2EA]">
+                  ${p.units.map(u => `
+                    <div class="flex items-center justify-between text-xs">
+                      <span>${u.unit}</span>
+                      <div class="flex items-center gap-2">
+                        <span class="font-semibold text-[#8A7450]">${u.price}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] ${statusBadge(u.status)}">${u.status}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        app.innerHTML = `
+          <form onsubmit="addListing(event)" class="space-y-2.5 text-xs">
+            <div class="text-sm font-medium tracking-wider uppercase">Dodaj ofertę wynajmu</div>
+            <label class="block p-3 rounded-xl bg-white border border-dashed border-[#8A7450] text-center cursor-pointer">
+              <span class="text-[#8A7450] font-medium">+ Dodaj zdjęcia z galerii iPhone'a (max 4)</span>
+              <input type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden" />
+              <div id="photo-count" class="text-[11px] text-[#5F584C] mt-1">Wybrano zdjęć: 0</div>
+            </label>
+            <input name="title" required type="text" placeholder="Nazwa (np. 1 BR • Marina Gate)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            <input name="area" required type="text" placeholder="Dzielnica (np. Dubai Marina)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            <div class="grid grid-cols-2 gap-2">
+              <input name="price" required type="text" placeholder="Cena (np. 140,000 AED)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="cheques" type="text" placeholder="Czeki (np. 2 Czeki)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="beds" type="text" placeholder="Pokoje (np. 1 BR)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="sqft" type="text" placeholder="Metraż (np. 820 sq.ft)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="phone" type="tel" placeholder="Tel. właściciela (+971...)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <select name="status" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30">
+                <option>Dostępne</option>
+                <option>Rezerwacja</option>
+                <option>Wynajęte</option>
+              </select>
+            </div>
+            <textarea name="description" rows="2" placeholder="Opis dla klienta (widoczny w PDF)..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#8A7450]/30"></textarea>
+            <textarea name="notes" rows="2" placeholder="Notatka prywatna (tylko dla Ciebie)..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#8A7450]/30"></textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#1E1C18] text-[#F6F2EA] uppercase tracking-widest font-medium">Zapisz ofertę</button>
+          </form>
+        `;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

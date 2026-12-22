@@ -335,11 +335,14 @@
           return;
         }
 
-        const filters = ['All', 'Available', 'Dubai Marina', 'Downtown'];
+        const filters = ['All', 'Available', 'Dubai Marina', 'Downtown', '1 BR', '2 BR'];
         const filtered = listings.filter(r => {
-          const matchesFilter = selectedFilter === 'All'
-            || (selectedFilter === 'Available' && r.status === 'Available')
-            || r.area.toLowerCase().includes(selectedFilter.toLowerCase());
+          const f = selectedFilter.toLowerCase();
+          const matchesFilter = f === 'all'
+            || (f === 'available' && r.status === 'Available')
+            || (f === '1 br' && ((r.beds || '').toLowerCase().includes('1') || r.title.toLowerCase().includes('1 br') || r.title.toLowerCase().includes('1 bed')))
+            || (f === '2 br' && ((r.beds || '').toLowerCase().includes('2') || r.title.toLowerCase().includes('2 br') || r.title.toLowerCase().includes('2 bed')))
+            || r.area.toLowerCase().includes(f);
           const q = searchQuery.toLowerCase();
           const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || r.price.toLowerCase().includes(q);
           return matchesFilter && matchesSearch;

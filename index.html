@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.7</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.8</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -74,6 +74,7 @@
     let selectedBeds = [];
     let showLocationMenu = false;
     let selectedId = null;
+    let editingId = null;
     let pendingPhotos = [];
 
     function openDB() {
@@ -164,6 +165,10 @@
     function switchTab(tab) {
       currentTab = tab;
       selectedId = null;
+      if (tab !== 'add') {
+        editingId = null;
+        pendingPhotos = [];
+      }
       ['rentals', 'add'].forEach(t => {
         const el = document.getElementById('tab-' + t);
         el.className = t === tab
@@ -335,9 +340,29 @@
       render();
     }
 
+    function startEdit(id) {
+      const item = listings.find(l => l.id === id);
+      if (!item) return;
+      editingId = id;
+      pendingPhotos = [...(item.photos || [])];
+      currentTab = 'add';
+      selectedId = null;
+      ['rentals', 'add'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        el.className = t === 'add'
+          ? 'flex flex-col items-center gap-0.5 text-[#F6F2EA] font-medium'
+          : 'flex flex-col items-center gap-0.5 text-[#8A7450]';
+      });
+      render();
+    }
+
+    function removePendingPhoto(idx) {
+      pendingPhotos.splice(idx, 1);
+      render();
+    }
+
     function handlePhotoUpload(event) {
-      const files = Array.from(event.target.files).slice(0, 4);
-      pendingPhotos = [];
+      const files = Array.from(event.target.files).slice(0, 4 - pendingPhotos.length);
       files.forEach(file => {
         const reader = new FileReader();
         reader.onload = e => {
@@ -350,7 +375,7 @@
             canvas.height = img.height * scale;
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             pendingPhotos.push(canvas.toDataURL('image/jpeg', 0.72));
-            document.getElementById('photo-count').textContent = `Selected photos: ${pendingPhotos.length}`;
+            render();
           };
           img.src = e.target.result;
         };
@@ -361,8 +386,8 @@
     function addListing(e) {
       e.preventDefault();
       const form = e.target;
-      const newItem = {
-        id: Date.now(),
+      const data = {
+        id: editingId || Date.now(),
         title: form.title.value.trim(),
         area: form.area.value.trim(),
         price: form.price.value.trim(),
@@ -373,12 +398,21 @@
         status: form.status.value,
         description: form.description.value.trim(),
         notes: form.notes.value.trim(),
-        photos: pendingPhotos
+        photos: [...pendingPhotos]
       };
-      listings.unshift(newItem);
+      if (editingId) {
+        const idx = listings.findIndex(l => l.id === editingId);
+        if (idx !== -1) listings[idx] = data;
+      } else {
+        listings.unshift(data);
+      }
+      const savedId = data.id;
+      editingId = null;
       pendingPhotos = [];
       saveListings();
       switchTab('rentals');
+      selectedId = savedId;
+      render();
     }
 
     function render() {
@@ -422,7 +456,10 @@
                 <button onclick="openWhatsApp('${item.phone}', '${item.title.replace(/'/g, '')}')" class="py-3 rounded-xl bg-[#1E1C18] text-[#F6F2EA] text-xs tracking-wider uppercase font-medium">WhatsApp Owner</button>
                 <button onclick="generatePDF(${item.id})" class="py-3 rounded-xl border border-[#8A7450] text-[#8A7450] text-xs tracking-wider uppercase font-medium">Generate PDF</button>
               </div>
-              <button onclick="deleteListing(${item.id})" class="w-full py-2 text-[11px] text-[#5F584C] underline">Delete listing</button>
+              <div class="flex gap-3 justify-center pt-1">
+                <button onclick="startEdit(${item.id})" class="py-2 px-4 text-xs text-[#8A7450] font-medium underline">Edit listing / photos</button>
+                <button onclick="deleteListing(${item.id})" class="py-2 px-4 text-xs text-[#5F584C] underline">Delete listing</button>
+              </div>
             </div>
           `;
           return;
@@ -501,33 +538,48 @@
           </div>
         `;
       } else {
+        const editItem = editingId ? (listings.find(l => l.id === editingId) || {}) : {};
         app.innerHTML = `
           <form onsubmit="addListing(event)" class="space-y-2.5 text-sm">
-            <div class="text-base font-medium tracking-wider uppercase">Add Rental Listing</div>
-            <label class="block p-3 rounded-xl bg-white border border-dashed border-[#8A7450] text-center cursor-pointer">
-              <span class="text-[#8A7450] font-medium">+ Add photos from iPhone gallery (max 4)</span>
-              <input type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden" />
-              <div id="photo-count" class="text-[11px] text-[#5F584C] mt-1">Selected photos: 0</div>
-            </label>
-            <input name="title" required type="text" placeholder="Title (e.g. 1 BR • Marina Gate)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-            <input name="area" required type="text" placeholder="Area (e.g. Dubai Marina)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-            <input name="price" required type="number" inputmode="numeric" placeholder="Monthly price in AED (e.g. 10000)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            <div class="flex items-center justify-between">
+              <div class="text-base font-medium tracking-wider uppercase">${editingId ? 'Edit Listing' : 'Add Rental Listing'}</div>
+              ${editingId ? `<button type="button" onclick="editingId=null;pendingPhotos=[];switchTab('rentals')" class="text-xs text-[#5F584C] underline">Cancel</button>` : ''}
+            </div>
+            ${pendingPhotos.length > 0 ? `
+              <div class="flex gap-2 overflow-x-auto pb-1">
+                ${pendingPhotos.map((ph, i) => `
+                  <div class="relative shrink-0">
+                    <img src="${ph}" class="h-20 w-20 object-cover rounded-lg border border-[#8A7450]/30" />
+                    <button type="button" onclick="removePendingPhoto(${i})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#1E1C18] text-[#F6F2EA] text-xs flex items-center justify-center">×</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${pendingPhotos.length < 4 ? `
+              <label class="block p-3 rounded-xl bg-white border border-dashed border-[#8A7450] text-center cursor-pointer">
+                <span class="text-[#8A7450] font-medium">+ Add photos from iPhone gallery (${pendingPhotos.length}/4)</span>
+                <input type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden" />
+              </label>
+            ` : ''}
+            <input name="title" required type="text" value="${(editItem.title || '').replace(/"/g, '&quot;')}" placeholder="Title (e.g. 1 BR • Marina Gate)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            <input name="area" required type="text" value="${(editItem.area || '').replace(/"/g, '&quot;')}" placeholder="Area (e.g. Dubai Marina)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+            <input name="price" required type="number" inputmode="numeric" value="${(editItem.price || '').replace(/"/g, '&quot;')}" placeholder="Monthly price in AED (e.g. 10000)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
             <div class="grid grid-cols-3 gap-2">
-              <input name="beds" type="number" inputmode="numeric" placeholder="Bedrooms (e.g. 3)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-              <input name="sqft" type="number" inputmode="numeric" placeholder="Size sq.m (e.g. 120)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
-              <input name="floor" type="number" inputmode="numeric" placeholder="Floor (e.g. 14)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="beds" type="number" inputmode="numeric" value="${(editItem.beds || '').replace(/"/g, '&quot;')}" placeholder="Bedrooms (e.g. 3)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="sqft" type="number" inputmode="numeric" value="${(editItem.sqft || '').replace(/"/g, '&quot;')}" placeholder="Size sq.m (e.g. 120)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="floor" type="number" inputmode="numeric" value="${(editItem.floor || '').replace(/"/g, '&quot;')}" placeholder="Floor (e.g. 14)" class="px-3 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <input name="phone" type="tel" placeholder="Owner phone (+971...)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
+              <input name="phone" type="tel" value="${(editItem.phone || '').replace(/"/g, '&quot;')}" placeholder="Owner phone (+971...)" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30" />
               <select name="status" class="px-3.5 py-2.5 rounded-xl bg-white border border-[#8A7450]/30">
-                <option>Available</option>
-                <option>Reserved</option>
-                <option>Rented</option>
+                <option ${editItem.status === 'Available' ? 'selected' : ''}>Available</option>
+                <option ${editItem.status === 'Reserved' ? 'selected' : ''}>Reserved</option>
+                <option ${editItem.status === 'Rented' ? 'selected' : ''}>Rented</option>
               </select>
             </div>
-            <textarea name="description" rows="2" placeholder="Client description (shown in PDF)..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#8A7450]/30"></textarea>
-            <textarea name="notes" rows="2" placeholder="Private notes (only for you)..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#8A7450]/30"></textarea>
-            <button type="submit" class="w-full py-3 rounded-xl bg-[#1E1C18] text-[#F6F2EA] uppercase tracking-widest font-medium">Save Listing</button>
+            <textarea name="description" rows="2" placeholder="Client description (shown in PDF)...">${editItem.description || ''}</textarea>
+            <textarea name="notes" rows="2" placeholder="Private notes (only for you)...">${editItem.notes || ''}</textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#1E1C18] text-[#F6F2EA] uppercase tracking-widest font-medium">${editingId ? 'Update Listing' : 'Save Listing'}</button>
           </form>
           <div class="pt-4 mt-4 border-t border-[#8A7450]/25 space-y-2 text-xs">
             <div class="text-[11px] uppercase tracking-widest text-[#5F584C]">Database Backup</div>

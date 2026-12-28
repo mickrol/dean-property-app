@@ -45,7 +45,7 @@
   <main id="app" class="no-print flex-1 p-4 max-w-md w-full mx-auto space-y-3"></main>
 
   <!-- Printable PDF Layout -->
-  <div id="pdf-view" class="hidden print-only flex-col justify-between w-full max-w-[680px] mx-auto bg-[#F6F2EA] text-[#1E1C18] min-h-screen"></div>
+  <div id="pdf-view" class="hidden print-only bg-[#F6F2EA] text-[#1E1C18]" style="width: 794px; height: 1122px;"></div>
 
   <!-- Bottom Tab Bar -->
   <nav class="no-print fixed bottom-0 inset-x-0 bg-[#1E1C18] border-t border-[#8A7450]/30 px-6 pt-3 safe-bottom flex items-center justify-around text-xs tracking-wider uppercase z-30">
@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.8</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.9</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -230,68 +230,68 @@
 
       const photos = item.photos.slice(0, 4);
       const photoStack = photos.length > 0
-        ? photos.map(ph => `<div class="flex-1 min-h-0 overflow-hidden bg-[#1E1C18]/10"><img src="${ph}" class="w-full h-full object-cover" /></div>`).join('')
-        : `<div class="flex-1 bg-[#1E1C18]/90 text-[#F6F2EA]/70 flex items-center justify-center text-xs tracking-widest uppercase">No photos</div>`;
+        ? photos.map(ph => `<div style="flex: 1; min-height: 0; overflow: hidden; background: rgba(30,28,24,0.08);"><img src="${ph}" style="width: 100%; height: 100%; object-fit: cover; display: block;" /></div>`).join('')
+        : `<div style="flex: 1; background: #1E1C18; color: rgba(246,242,234,0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase;">No photos</div>`;
 
       const p = formatPrice(item.price);
       const pdfEl = document.getElementById('pdf-view');
       pdfEl.innerHTML = `
-        <div class="grid grid-cols-12 bg-[#F6F2EA] text-[#1E1C18] overflow-hidden" style="height: 296mm;">
-          <!-- Left Column: Info -->
-          <div class="col-span-5 flex flex-col justify-between p-6 pr-4">
-            <div class="space-y-5">
+        <div style="display: flex; flex-direction: row; width: 794px; height: 1122px; background: #F6F2EA; color: #1E1C18; overflow: hidden;">
+          <!-- Left Column (42%) -->
+          <div style="width: 42%; display: flex; flex-direction: column; justify-content: space-between; padding: 36px 24px 36px 36px; box-sizing: border-box;">
+            <div style="display: flex; flex-direction: column; gap: 22px;">
               <div>
-                <div class="text-xs tracking-[0.25em] font-semibold text-[#1E1C18]">DEAN PROPERTY</div>
-                <div class="text-[9px] tracking-[0.18em] text-[#8A7450] uppercase mt-0.5">SPECIALISTS IN RAK REAL ESTATE</div>
+                <div style="font-size: 14px; letter-spacing: 0.25em; font-weight: 600; color: #1E1C18;">DEAN PROPERTY</div>
+                <div style="font-size: 9px; letter-spacing: 0.18em; color: #8A7450; text-transform: uppercase; margin-top: 4px;">SPECIALISTS IN RAK REAL ESTATE</div>
               </div>
 
               <div>
-                <h1 class="text-2xl font-bold tracking-wide leading-tight text-[#1E1C18] uppercase">${item.title}</h1>
-                <p class="text-xs text-[#5F584C] leading-relaxed mt-2 line-clamp-5">${item.description || ''}</p>
+                <h1 style="font-size: 26px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; color: #1E1C18; text-transform: uppercase; margin: 0;">${item.title}</h1>
+                <p style="font-size: 12px; color: #5F584C; line-height: 1.5; margin-top: 10px;">${item.description || ''}</p>
               </div>
 
               <!-- 3-Column Dark Specs Bar -->
-              <div class="bg-[#1E1C18] text-[#F6F2EA] grid grid-cols-3 divide-x divide-[#8A7450]/40 py-3.5 px-2 text-center rounded-sm">
-                <div>
-                  <div class="text-[9px] uppercase tracking-wider text-[#8A7450]">Size</div>
-                  <div class="text-xs font-semibold mt-1">${formatSize(item.sqft)}</div>
+              <div style="background: #1E1C18; color: #F6F2EA; display: flex; flex-direction: row; padding: 14px 8px; text-align: center; border-radius: 4px;">
+                <div style="flex: 1; border-right: 1px solid rgba(138,116,80,0.4);">
+                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Size</div>
+                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${formatSize(item.sqft)}</div>
                 </div>
-                <div>
-                  <div class="text-[9px] uppercase tracking-wider text-[#8A7450]">Bedrooms</div>
-                  <div class="text-xs font-semibold mt-1">${formatBeds(item.beds)}</div>
+                <div style="flex: 1; border-right: 1px solid rgba(138,116,80,0.4);">
+                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Bedrooms</div>
+                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${formatBeds(item.beds)}</div>
                 </div>
-                <div>
-                  <div class="text-[9px] uppercase tracking-wider text-[#8A7450]">Floor</div>
-                  <div class="text-xs font-semibold mt-1">${item.floor || '-'}</div>
+                <div style="flex: 1;">
+                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Floor</div>
+                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${item.floor || '-'}</div>
                 </div>
               </div>
 
               <!-- Price -->
-              <div class="pt-1">
-                <div class="text-[10px] uppercase tracking-[0.2em] text-[#5F584C] font-semibold">Rental Price</div>
-                <div class="text-2xl font-bold text-[#1E1C18] mt-1">${p.monthly}</div>
-                ${p.yearly ? `<div class="text-xs text-[#8A7450] font-medium mt-0.5 pb-2 border-b border-[#8A7450]/40 inline-block">${p.yearly}</div>` : ''}
+              <div>
+                <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #5F584C; font-weight: 600;">Rental Price</div>
+                <div style="font-size: 24px; font-weight: 700; color: #1E1C18; margin-top: 4px;">${p.monthly}</div>
+                ${p.yearly ? `<div style="font-size: 12px; color: #8A7450; font-weight: 500; margin-top: 2px; padding-bottom: 8px; border-bottom: 1px solid rgba(138,116,80,0.4); display: inline-block;">${p.yearly}</div>` : ''}
               </div>
 
               <!-- Location -->
-              <div class="flex items-center gap-2 text-xs text-[#5F584C]">
-                <span class="text-[#8A7450] text-sm">⌖</span>
+              <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5F584C;">
+                <span style="color: #8A7450; font-size: 14px;">⌖</span>
                 <span>${item.area || 'Ras Al Khaimah, UAE'}</span>
               </div>
             </div>
 
             <!-- Get In Touch Box -->
-            <div class="bg-[#1E1C18] text-[#F6F2EA] p-4 space-y-2 rounded-sm">
-              <div class="text-[10px] uppercase tracking-[0.2em] text-[#8A7450] font-semibold border-b border-[#8A7450]/30 pb-1.5">Get In Touch</div>
-              <div class="text-[11px] space-y-1">
+            <div style="background: #1E1C18; color: #F6F2EA; padding: 16px; border-radius: 4px;">
+              <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #8A7450; font-weight: 600; border-bottom: 1px solid rgba(138,116,80,0.3); padding-bottom: 6px; margin-bottom: 8px;">Get In Touch</div>
+              <div style="font-size: 11px; line-height: 1.6;">
                 <div>deanproperty.ae</div>
-                <div class="text-[#F6F2EA]/70">Ras Al Khaimah, UAE</div>
+                <div style="color: rgba(246,242,234,0.7);">Ras Al Khaimah, UAE</div>
               </div>
             </div>
           </div>
 
-          <!-- Right Column: Stacked Photos -->
-          <div class="col-span-7 flex flex-col gap-2 pl-2 bg-[#F6F2EA]" style="height: 296mm;">
+          <!-- Right Column (58%): Stacked Photos -->
+          <div style="width: 58%; height: 1122px; display: flex; flex-direction: column; gap: 8px; background: #F6F2EA;">
             ${photoStack}
           </div>
         </div>

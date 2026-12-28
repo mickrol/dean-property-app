@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.3</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v1.4</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -407,12 +407,11 @@
         const areas = [...new Set(listings.map(r => (r.area || '').trim()).filter(Boolean))].sort();
         const filtered = listings.filter(r => {
           const matchesArea = selectedAreas.length === 0 || selectedAreas.some(a => (r.area || '').trim().toLowerCase() === a.toLowerCase());
-          const matchesBeds = selectedBeds.length === 0 || selectedBeds.some(b =>
-            (r.beds || '').toLowerCase().includes(b) ||
-            (r.title || '').toLowerCase().includes(b + ' br') ||
-            (r.title || '').toLowerCase().includes(b + ' bd') ||
-            (r.title || '').toLowerCase().includes(b + ' bed')
-          );
+          const bedNum = (r.beds || '').match(/\d+/)?.[0];
+          const matchesBeds = selectedBeds.length === 0 || selectedBeds.some(b => {
+            if (bedNum) return bedNum === b;
+            return new RegExp(`\\b${b}\\s*(br|bd|bed)`, 'i').test(r.title || '');
+          });
           const q = searchQuery.toLowerCase();
           const matchesSearch = !q || r.title.toLowerCase().includes(q) || r.area.toLowerCase().includes(q) || String(r.price).toLowerCase().includes(q);
           return matchesArea && matchesBeds && matchesSearch;

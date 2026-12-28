@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.0</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.1</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -230,7 +230,7 @@
 
       const photos = item.photos.slice(0, 4);
       const photoStack = photos.length > 0
-        ? photos.map(ph => `<div style="flex: 1; min-height: 0; overflow: hidden; background: rgba(30,28,24,0.08);"><img src="${ph}" style="width: 100%; height: 100%; object-fit: cover; display: block;" /></div>`).join('')
+        ? photos.map(ph => `<div style="flex: 1; min-height: 0; background-image: url('${ph}'); background-size: cover; background-position: center; background-color: rgba(30,28,24,0.08);"></div>`).join('')
         : `<div style="flex: 1; background: #1E1C18; color: rgba(246,242,234,0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase;">No photos</div>`;
 
       const p = formatPrice(item.price);

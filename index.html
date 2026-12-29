@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.4</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.5</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -266,17 +266,22 @@
         doc.setFillColor(246, 242, 234);
         doc.rect(0, 0, W, H, 'F');
 
-        // Header
-        doc.setTextColor(30, 28, 24);
+        // Header Bar
+        doc.setFillColor(30, 28, 24);
+        doc.rect(0, 0, W, 22, 'F');
+        doc.setDrawColor(138, 116, 80);
+        doc.setLineWidth(0.6);
+        doc.line(0, 22, W, 22);
+        doc.setTextColor(246, 242, 234);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(12);
-        doc.text('DEAN PROPERTY', M, M + 4);
+        doc.text('DEAN PROPERTY', M, 10);
         doc.setTextColor(138, 116, 80);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
-        doc.text('SPECIALISTS IN RAK REAL ESTATE', M, M + 9);
+        doc.text('SPECIALISTS IN RAK REAL ESTATE', M, 16);
 
-        let y = M + 15;
+        let y = 27;
         const photos = (item.photos || []).slice(0, 4);
         const gap = 4;
 

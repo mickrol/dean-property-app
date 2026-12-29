@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     body {
       font-family: 'Syne', sans-serif;
@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.2</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.3</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -228,113 +228,119 @@
       const item = listings.find(l => l.id === id);
       if (!item) return;
 
-      const photos = item.photos.slice(0, 4);
-      const photoStack = photos.length > 0
-        ? photos.map(ph => `<div style="flex: 1; min-height: 0; background-image: url('${ph}'); background-size: cover; background-position: center; background-color: rgba(30,28,24,0.08);"></div>`).join('')
-        : `<div style="flex: 1; background: #1E1C18; color: rgba(246,242,234,0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase;">No photos</div>`;
-
-      const p = formatPrice(item.price);
-      const pdfEl = document.getElementById('pdf-view');
-      pdfEl.innerHTML = `
-        <div style="display: flex; flex-direction: row; width: 794px; height: 1122px; background: #F6F2EA; color: #1E1C18; overflow: hidden;">
-          <!-- Left Column (42%) -->
-          <div style="width: 42%; display: flex; flex-direction: column; justify-content: space-between; padding: 36px 24px 36px 36px; box-sizing: border-box;">
-            <div style="display: flex; flex-direction: column; gap: 22px;">
-              <div>
-                <div style="font-size: 14px; letter-spacing: 0.25em; font-weight: 600; color: #1E1C18;">DEAN PROPERTY</div>
-                <div style="font-size: 9px; letter-spacing: 0.18em; color: #8A7450; text-transform: uppercase; margin-top: 4px;">SPECIALISTS IN RAK REAL ESTATE</div>
-              </div>
-
-              <div>
-                <h1 style="font-size: 26px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; color: #1E1C18; text-transform: uppercase; margin: 0;">${item.title}</h1>
-                <p style="font-size: 12px; color: #5F584C; line-height: 1.5; margin-top: 10px;">${item.description || ''}</p>
-              </div>
-
-              <!-- 3-Column Dark Specs Bar -->
-              <div style="background: #1E1C18; color: #F6F2EA; display: flex; flex-direction: row; padding: 14px 8px; text-align: center; border-radius: 4px;">
-                <div style="flex: 1; border-right: 1px solid rgba(138,116,80,0.4);">
-                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Size</div>
-                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${formatSize(item.sqft)}</div>
-                </div>
-                <div style="flex: 1; border-right: 1px solid rgba(138,116,80,0.4);">
-                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Bedrooms</div>
-                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${formatBeds(item.beds)}</div>
-                </div>
-                <div style="flex: 1;">
-                  <div style="font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #8A7450;">Floor</div>
-                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${item.floor || '-'}</div>
-                </div>
-              </div>
-
-              <!-- Price -->
-              <div>
-                <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #5F584C; font-weight: 600;">Rental Price</div>
-                <div style="font-size: 24px; font-weight: 700; color: #1E1C18; margin-top: 4px;">${p.monthly}</div>
-                ${p.yearly ? `<div style="font-size: 12px; color: #8A7450; font-weight: 500; margin-top: 2px; padding-bottom: 8px; border-bottom: 1px solid rgba(138,116,80,0.4); display: inline-block;">${p.yearly}</div>` : ''}
-              </div>
-
-              <!-- Location -->
-              <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5F584C;">
-                <span style="color: #8A7450; font-size: 14px;">⌖</span>
-                <span>${item.area || 'Ras Al Khaimah, UAE'}</span>
-              </div>
-            </div>
-
-            <!-- Get In Touch Box -->
-            <div style="background: #1E1C18; color: #F6F2EA; padding: 16px; border-radius: 4px;">
-              <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #8A7450; font-weight: 600; border-bottom: 1px solid rgba(138,116,80,0.3); padding-bottom: 6px; margin-bottom: 8px;">Get In Touch</div>
-              <div style="font-size: 11px; line-height: 1.6;">
-                <div>deanproperty.ae</div>
-                <div style="color: rgba(246,242,234,0.7);">Ras Al Khaimah, UAE</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Right Column (58%): Stacked Photos -->
-          <div style="width: 58%; height: 1122px; display: flex; flex-direction: column; gap: 8px; background: #F6F2EA;">
-            ${photoStack}
-          </div>
-        </div>
-      `;
-
-      const fileName = `${(item.title || 'Dean Property').replace(/[^a-zA-Z0-9 _-]/g, '').trim()}.pdf`;
-      pdfEl.classList.remove('hidden');
-      pdfEl.classList.add('block');
-
-      const opt = {
-        margin: 0,
-        filename: fileName,
-        image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F6F2EA' },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'] }
-      };
-
       try {
-        const blob = await html2pdf().set(opt).from(pdfEl).outputPdf('blob');
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const W = 210, H = 297, leftW = 88, rightX = 90, rightW = 120;
+
+        doc.setFillColor(246, 242, 234);
+        doc.rect(0, 0, W, H, 'F');
+
+        doc.setTextColor(30, 28, 24);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('DEAN PROPERTY', 10, 16);
+        doc.setTextColor(138, 116, 80);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.text('SPECIALISTS IN RAK REAL ESTATE', 10, 21);
+
+        doc.setTextColor(30, 28, 24);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        const titleLines = doc.splitTextToSize((item.title || '').toUpperCase(), leftW - 16);
+        doc.text(titleLines, 10, 34);
+        let y = 34 + titleLines.length * 7;
+
+        if (item.description) {
+          doc.setTextColor(95, 88, 76);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          const descLines = doc.splitTextToSize(item.description, leftW - 16).slice(0, 6);
+          doc.text(descLines, 10, y + 2);
+          y += descLines.length * 4.5 + 8;
+        } else {
+          y += 6;
+        }
+
+        doc.setFillColor(30, 28, 24);
+        doc.rect(10, y, leftW - 16, 18, 'F');
+        const colW = (leftW - 16) / 3;
+        const specs = [
+          ['SIZE', formatSize(item.sqft)],
+          ['BEDROOMS', formatBeds(item.beds)],
+          ['FLOOR', item.floor || '-']
+        ];
+        specs.forEach(([label, val], idx) => {
+          const cx = 10 + colW * idx + colW / 2;
+          doc.setTextColor(138, 116, 80);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.5);
+          doc.text(label, cx, y + 6.5, { align: 'center' });
+          doc.setTextColor(246, 242, 234);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.text(String(val), cx, y + 13, { align: 'center' });
+        });
+        y += 28;
+
+        const p = formatPrice(item.price);
+        doc.setTextColor(95, 88, 76);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text('RENTAL PRICE', 10, y);
+        doc.setTextColor(30, 28, 24);
+        doc.setFontSize(16);
+        doc.text(p.monthly, 10, y + 7);
+        if (p.yearly) {
+          doc.setTextColor(138, 116, 80);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.text(p.yearly, 10, y + 13);
+        }
+        y += 22;
+
+        doc.setTextColor(95, 88, 76);
+        doc.setFontSize(9);
+        doc.text(item.area || 'Ras Al Khaimah, UAE', 10, y);
+
+        doc.setFillColor(30, 28, 24);
+        doc.rect(10, H - 36, leftW - 16, 26, 'F');
+        doc.setTextColor(138, 116, 80);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text('GET IN TOUCH', 15, H - 27);
+        doc.setTextColor(246, 242, 234);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text('deanproperty.ae', 15, H - 20);
+        doc.setTextColor(190, 185, 175);
+        doc.text('Ras Al Khaimah, UAE', 15, H - 15);
+
+        const photos = item.photos.slice(0, 4);
+        if (photos.length > 0) {
+          const gap = 2;
+          const slotH = (H - gap * (photos.length - 1)) / photos.length;
+          photos.forEach((ph, idx) => {
+            const py = idx * (slotH + gap);
+            doc.addImage(ph, 'JPEG', rightX, py, rightW, slotH, undefined, 'FAST');
+          });
+        }
+
+        const fileName = `${(item.title || 'Dean Property').replace(/[^a-zA-Z0-9 _-]/g, '').trim()}.pdf`;
+        const blob = doc.output('blob');
         const file = new File([blob], fileName, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
             await navigator.share({ files: [file], title: item.title });
-          } catch (shareErr) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            a.click();
+          } catch {
+            doc.save(fileName);
           }
         } else {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = fileName;
-          a.click();
+          doc.save(fileName);
         }
       } catch (err) {
         alert('Could not generate PDF: ' + (err.message || err));
-      } finally {
-        pdfEl.classList.add('hidden');
-        pdfEl.classList.remove('block');
       }
     }
 

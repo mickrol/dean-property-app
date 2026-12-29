@@ -53,7 +53,7 @@
       <span class="text-base leading-none">⌂</span>
       <span>Rentals</span>
     </button>
-    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.3</button>
+    <button onclick="window.location.replace(window.location.pathname + '?v=' + Date.now())" id="app-version" class="text-[11px] text-[#8A7450]/80 tracking-normal lowercase px-2 py-1">v2.4</button>
     <button onclick="switchTab('add')" id="tab-add" class="flex flex-col items-center gap-0.5 text-[#8A7450]">
       <span class="text-base leading-none">＋</span>
       <span>Add</span>
@@ -218,116 +218,177 @@
       return /^\d+$/.test(s) ? `${s} BD` : s;
     }
 
-    function formatSize(val) {
+    function formatSize(val, unit) {
       const s = String(val || '').trim();
       if (!s) return '-';
-      return /^\d+([.,]\d+)?$/.test(s) ? `${s} sq.m` : s;
+      const u = unit || 'm²';
+      return /^\d+([.,]\d+)?$/.test(s) ? `${s} ${u}` : s;
+    }
+
+    function cropImageToBox(dataUrl, targetWmm, targetHmm) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const pxPerMm = 7.87; // ~200 DPI
+          const cw = Math.round(targetWmm * pxPerMm);
+          const ch = Math.round(targetHmm * pxPerMm);
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          const scale = Math.max(cw / img.width, ch / img.height);
+          const sw = cw / scale;
+          const sh = ch / scale;
+          const sx = (img.width - sw) / 2;
+          const sy = (img.height - sh) / 2;
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
     }
 
     async function generatePDF(id) {
       const item = listings.find(l => l.id === id);
       if (!item) return;
+      if (!item.title || !item.price) {
+        alert('Please fill in Title and Price before generating PDF.');
+        return;
+      }
 
       try {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const W = 210, H = 297, leftW = 88, rightX = 90, rightW = 120;
+        const M = 12, W = 210, H = 297, CW = W - M * 2; // 186mm content width
 
+        // Background
         doc.setFillColor(246, 242, 234);
         doc.rect(0, 0, W, H, 'F');
 
+        // Header
         doc.setTextColor(30, 28, 24);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('DEAN PROPERTY', 10, 16);
+        doc.setFontSize(12);
+        doc.text('DEAN PROPERTY', M, M + 4);
         doc.setTextColor(138, 116, 80);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.text('SPECIALISTS IN RAK REAL ESTATE', 10, 21);
+        doc.setFontSize(8);
+        doc.text('SPECIALISTS IN RAK REAL ESTATE', M, M + 9);
 
-        doc.setTextColor(30, 28, 24);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(18);
-        const titleLines = doc.splitTextToSize((item.title || '').toUpperCase(), leftW - 16);
-        doc.text(titleLines, 10, 34);
-        let y = 34 + titleLines.length * 7;
+        let y = M + 15;
+        const photos = (item.photos || []).slice(0, 4);
+        const gap = 4;
 
-        if (item.description) {
-          doc.setTextColor(95, 88, 76);
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9);
-          const descLines = doc.splitTextToSize(item.description, leftW - 16).slice(0, 6);
-          doc.text(descLines, 10, y + 2);
-          y += descLines.length * 4.5 + 8;
-        } else {
-          y += 6;
+        if (photos.length === 4) {
+          const mainImg = await cropImageToBox(photos[0], CW, 105);
+          doc.addImage(mainImg, 'JPEG', M, y, CW, 105, undefined, 'FAST');
+          y += 105 + gap;
+          const subW = (CW - gap * 2) / 3;
+          const subH = subW * 0.75; // 4:3
+          for (let i = 0; i < 3; i++) {
+            const subImg = await cropImageToBox(photos[i + 1], subW, subH);
+            doc.addImage(subImg, 'JPEG', M + i * (subW + gap), y, subW, subH, undefined, 'FAST');
+          }
+          y += subH + 8;
+        } else if (photos.length === 3) {
+          const mainImg = await cropImageToBox(photos[0], CW, 105);
+          doc.addImage(mainImg, 'JPEG', M, y, CW, 105, undefined, 'FAST');
+          y += 105 + gap;
+          const subW = (CW - gap) / 2;
+          const subH = 50;
+          for (let i = 0; i < 2; i++) {
+            const subImg = await cropImageToBox(photos[i + 1], subW, subH);
+            doc.addImage(subImg, 'JPEG', M + i * (subW + gap), y, subW, subH, undefined, 'FAST');
+          }
+          y += subH + 8;
+        } else if (photos.length === 2) {
+          const subW = (CW - gap) / 2;
+          const subH = 75;
+          for (let i = 0; i < 2; i++) {
+            const subImg = await cropImageToBox(photos[i], subW, subH);
+            doc.addImage(subImg, 'JPEG', M + i * (subW + gap), y, subW, subH, undefined, 'FAST');
+          }
+          y += subH + 8;
+        } else if (photos.length === 1) {
+          const mainImg = await cropImageToBox(photos[0], CW, 105);
+          doc.addImage(mainImg, 'JPEG', M, y, CW, 105, undefined, 'FAST');
+          y += 105 + 8;
         }
 
+        // Title & Location
+        doc.setTextColor(30, 28, 24);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        const titleLines = doc.splitTextToSize(item.title, CW);
+        doc.text(titleLines, M, y + 4);
+        y += titleLines.length * 6.5 + 2;
+
+        doc.setTextColor(95, 88, 76);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(item.area || 'Ras Al Khaimah, UAE', M, y + 2);
+        y += 8;
+
+        // 3-Column Dark Specs Bar
         doc.setFillColor(30, 28, 24);
-        doc.rect(10, y, leftW - 16, 18, 'F');
-        const colW = (leftW - 16) / 3;
+        doc.rect(M, y, CW, 16, 'F');
+        const colW = CW / 3;
         const specs = [
-          ['SIZE', formatSize(item.sqft)],
+          ['SIZE', formatSize(item.sqft, item.sizeUnit)],
           ['BEDROOMS', formatBeds(item.beds)],
           ['FLOOR', item.floor || '-']
         ];
         specs.forEach(([label, val], idx) => {
-          const cx = 10 + colW * idx + colW / 2;
+          const cx = M + colW * idx + colW / 2;
           doc.setTextColor(138, 116, 80);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.5);
-          doc.text(label, cx, y + 6.5, { align: 'center' });
+          doc.setFontSize(7);
+          doc.text(label, cx, y + 5.5, { align: 'center' });
           doc.setTextColor(246, 242, 234);
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9);
-          doc.text(String(val), cx, y + 13, { align: 'center' });
+          doc.setFontSize(10);
+          doc.text(String(val), cx, y + 12, { align: 'center' });
         });
-        y += 28;
+        y += 22;
 
+        // Price
         const p = formatPrice(item.price);
-        doc.setTextColor(95, 88, 76);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.text('RENTAL PRICE', 10, y);
         doc.setTextColor(30, 28, 24);
-        doc.setFontSize(16);
-        doc.text(p.monthly, 10, y + 7);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.text(p.monthly, M, y);
         if (p.yearly) {
           doc.setTextColor(138, 116, 80);
           doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.text(p.yearly, M + 55, y);
+        }
+        y += 8;
+
+        // Description
+        if (item.description) {
+          doc.setTextColor(95, 88, 76);
+          doc.setFont('helvetica', 'normal');
           doc.setFontSize(9);
-          doc.text(p.yearly, 10, y + 13);
+          const descLines = doc.splitTextToSize(item.description, CW).slice(0, 5);
+          doc.text(descLines, M, y);
         }
-        y += 22;
 
-        doc.setTextColor(95, 88, 76);
-        doc.setFontSize(9);
-        doc.text(item.area || 'Ras Al Khaimah, UAE', 10, y);
-
-        doc.setFillColor(30, 28, 24);
-        doc.rect(10, H - 36, leftW - 16, 26, 'F');
-        doc.setTextColor(138, 116, 80);
+        // Footer
+        doc.setDrawColor(138, 116, 80);
+        doc.line(M, H - 18, W - M, H - 18);
+        doc.setTextColor(30, 28, 24);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.text('GET IN TOUCH', 15, H - 27);
-        doc.setTextColor(246, 242, 234);
-        doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
-        doc.text('deanproperty.ae', 15, H - 20);
-        doc.setTextColor(190, 185, 175);
-        doc.text('Ras Al Khaimah, UAE', 15, H - 15);
+        doc.text('Dean Property', M, H - 12);
+        doc.setTextColor(138, 116, 80);
+        doc.setFont('helvetica', 'normal');
+        doc.text('deanproperty.ae', W - M, H - 12, { align: 'right' });
 
-        const photos = item.photos.slice(0, 4);
-        if (photos.length > 0) {
-          const gap = 2;
-          const slotH = (H - gap * (photos.length - 1)) / photos.length;
-          photos.forEach((ph, idx) => {
-            const py = idx * (slotH + gap);
-            doc.addImage(ph, 'JPEG', rightX, py, rightW, slotH, undefined, 'FAST');
-          });
-        }
-
-        const fileName = `${(item.title || 'Dean Property').replace(/[^a-zA-Z0-9 _-]/g, '').trim()}.pdf`;
+        const cleanTitle = (item.title || 'Offer').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const cleanBeds = formatBeds(item.beds).replace(/\s+/g, '');
+        const fileName = `Dean-Property_${cleanTitle}_${cleanBeds}.pdf`;
         const blob = doc.output('blob');
         const file = new File([blob], fileName, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
